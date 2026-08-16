@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DomainScope — Domain Reputation & DNS Checker</title>
+<meta name="description" content="Domain reputation, WHOIS, DNS, MX, SPF, DMARC and blacklist lookup dashboard.">
+<style>
+:root{
+  --navy:#102947;
+  --navy2:#18395f;
+  --yellow:#f7c916;
+  --yellow2:#ffe45b;
+  --cream:#fff8d9;
+  --ink:#10233d;
+  --muted:#60708a;
+  --line:#d9e0ea;
+  --white:#fff;
+  --good:#168a58;
+  --warn:#c27a00;
+  --bad:#c53b3b;
+  --shadow:0 20px 55px rgba(8,24,45,.22);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:Inter,Segoe UI,Arial,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 8% 8%,rgba(247,201,22,.13),transparent 24rem),
+    radial-gradient(circle at 92% 20%,rgba(255,228,91,.10),transparent 25rem),
+    var(--navy);
+  min-height:100vh;
+}
+body:before{
+  content:"";
+  position:fixed; inset:0; pointer-events:none; opacity:.08;
+  background-image:radial-gradient(#fff 1px,transparent 1px);
+  background-size:18px 18px;
+}
+.topbar{
+  height:74px; background:rgba(9,28,50,.94); color:#fff;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 clamp(18px,5vw,72px); position:sticky; top:0; z-index:10;
+  border-bottom:1px solid rgba(255,255,255,.12); backdrop-filter:blur(12px);
+}
+.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:.4px}
+.brand-mark{
+  width:42px;height:42px;border:3px solid var(--yellow);border-radius:50%;
+  display:grid;place-items:center;color:var(--yellow);font-size:20px;
+  box-shadow:0 0 22px rgba(247,201,22,.2)
+}
+.nav{display:flex;gap:26px;font-size:14px;color:#dce5f0}
+.nav span{cursor:default}
+@media(max-width:760px){.nav{display:none}}
+.hero{
+  position:relative; overflow:hidden; padding:70px 20px 150px;
+  background:
+    linear-gradient(180deg,rgba(247,201,22,.96),rgba(255,228,91,.90) 56%,rgba(247,201,22,.08));
+  clip-path:polygon(0 0,100% 0,100% 83%,92% 88%,82% 84%,70% 91%,56% 86%,43% 93%,29% 87%,15% 91%,0 84%);
+}
+.hero:after{
+  content:"";position:absolute;left:-5%;right:-5%;bottom:35px;height:110px;
+  background:var(--navy);
+  transform:rotate(-2deg); opacity:.96;
+}
+.hero-inner{max-width:1000px;margin:auto;text-align:center;position:relative;z-index:2}
+.kicker{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  background:rgba(16,41,71,.12);font-weight:800;font-size:12px;letter-spacing:1px;
+  text-transform:uppercase
+}
+.hero h1{font-size:clamp(34px,5vw,62px);margin:18px 0 12px;line-height:1.02}
+.hero p{max-width:720px;margin:0 auto;color:#263c57;font-size:17px;line-height:1.65}
+.tool-wrap{max-width:1050px;margin:-85px auto 0;padding:0 20px;position:relative;z-index:4}
+.search-panel{
+  background:rgba(255,255,255,.97);border-radius:22px;padding:20px;
+  box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.5)
+}
+.search-row{display:flex;gap:10px}
+.search-row input{
+  flex:1;border:2px solid #cfd8e5;border-radius:12px;padding:16px 18px;
+  font-size:17px;outline:none;transition:.2s
+}
+.search-row input:focus{border-color:var(--yellow);box-shadow:0 0 0 4px rgba(247,201,22,.16)}
+.search-btn{
+  border:0;border-radius:12px;padding:0 25px;background:var(--navy);color:#fff;
+  font-size:16px;font-weight:800;cursor:pointer;transition:.2s
+}
+.search-btn:hover{transform:translateY(-2px);background:#0b2038}
+@media(max-width:600px){.search-row{flex-direction:column}.search-btn{height:52px}}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.quick button{
+  border:1px solid var(--line);background:#f7f9fc;color:var(--muted);
+  border-radius:999px;padding:7px 11px;cursor:pointer
+}
+.status{margin:15px 4px 0;font-size:13px;color:var(--muted)}
+.content{max-width:1050px;margin:28px auto 70px;padding:0 20px}
+.result-head{color:#fff;display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:14px}
+.result-head h2{margin:0;font-size:28px}.result-head small{color:#b9c8da}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+.card{
+  background:#fff;border-radius:18px;box-shadow:0 14px 35px rgba(0,0,0,.15);
+  overflow:hidden;border:1px solid rgba(255,255,255,.65)
+}
+.card-top{background:linear-gradient(135deg,var(--yellow),var(--yellow2));padding:25px}
+.domain{font-size:30px;font-weight:950;word-break:break-word}
+.sub{color:#5b4b00;margin-top:5px;font-size:13px}
+.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.meta div{background:rgba(255,255,255,.42);border-radius:12px;padding:12px}
+.meta b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.meta span{display:block;margin-top:5px;font-weight:800}
+@media(max-width:600px){.meta{grid-template-columns:1fr}}
+.card-body{padding:22px}
+.score-row{display:flex;align-items:center;justify-content:space-between}
+.score-label{font-weight:800}.score{
+  font-size:48px;font-weight:900;letter-spacing:-2px
+}
+.score.good{color:var(--good)}.score.neutral{color:var(--warn)}.score.bad{color:var(--bad)}
+.bar{height:10px;background:#e9edf3;border-radius:999px;overflow:hidden;margin:12px 0 20px}
+.bar i{display:block;height:100%;width:0;background:var(--navy);border-radius:999px;transition:1s ease}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.stat{padding:12px 7px;background:#f7f9fc;border-radius:12px;text-align:center}
+.stat b{display:block;font-size:12px}.stat span{font-size:11px;color:var(--muted)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.section-title{font-size:18px;margin:0 0 13px}
+.links{display:grid;gap:9px}
+.link{
+  display:flex;align-items:center;justify-content:space-between;padding:13px 14px;
+  background:#f7f9fc;border:1px solid #e6ebf2;border-radius:11px;
+  text-decoration:none;color:var(--ink);font-weight:750;transition:.18s
+}
+.link:hover{transform:translateX(3px);border-color:#c7d1df;background:#fff}
+.records{margin-top:18px}
+.record-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:650px){.record-grid{grid-template-columns:1fr}}
+.record{border:1px solid #e5eaf0;border-radius:12px;padding:14px}
+.record h4{margin:0 0 7px}.record code{word-break:break-all;color:#50627a;font-size:12px}
+footer{padding:30px 20px;color:#aebed2;text-align:center;font-size:12px}
+.loader{display:inline-block;width:14px;height:14px;border:2px solid #ccd5df;border-top-color:var(--navy);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(247,201,22,.25)}50%{box-shadow:0 0 0 10px rgba(247,201,22,0)}}
+.search-btn{animation:pulse 2.6s infinite}
+.fade{animation:fade .45s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.notice{
+  margin-top:14px;padding:12px 14px;border-radius:11px;background:#fff7df;
+  border:1px solid #f1df9b;color:#69560b;font-size:12px;line-height:1.5
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">DS</div><div>DOMAINSCOPE</div></div>
+  <div class="nav"><span>Reputation</span><span>DNS Records</span><span>WHOIS</span><span>Blacklist Checks</span></div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <div class="kicker">● Domain Intelligence Tool</div>
+    <h1>Check a domain's reputation</h1>
+    <p>Explore registration details, DNS records, mail configuration and reputation resources from one clean dashboard.</p>
+  </div>
+</section>
+
+<main class="tool-wrap">
+  <section class="search-panel">
+    <div class="search-row">
+      <input id="domainInput" value="example.com" placeholder="Enter a domain, e.g. example.com" autocomplete="off">
+      <button class="search-btn" onclick="lookup()">Search Domain</button>
+    </div>
+    <div class="quick">
+      <button onclick="setDomain('example.com')">example.com</button>
+      <button onclick="setDomain('google.com')">google.com</button>
+      <button onclick="setDomain('microsoft.com')">microsoft.com</button>
+    </div>
+    <div id="status" class="status">Ready for lookup.</div>
+  </section>
+</main>
+
+<section class="content" id="results" style="display:none">
+  <div class="result-head">
+    <div><h2 id="resultTitle">Domain</h2><small id="resultSubtitle"></small></div>
+    <small id="lookupTime"></small>
+  </div>
+
+  <div class="grid">
+    <div>
+      <article class="card fade">
+        <div class="card-top">
+          <div class="domain" id="domainName">example.com</div>
+          <div class="sub">Domain intelligence summary</div>
+          <div class="meta">
+            <div><b>Created</b><span id="created">Checking…</span></div>
+            <div><b>Expires</b><span id="expires">Checking…</span></div>
+            <div><b>Registrar</b><span id="registrar">Checking…</span></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="score-row">
+            <div class="score-label">Reputation overview</div>
+            <div class="score neutral" id="score">—</div>
+          </div>
+          <div class="bar"><i id="scoreBar"></i></div>
+          <div class="stats">
+            <div class="stat"><b id="aCount">—</b><span>A / IPv4</span></div>
+            <div class="stat"><b id="mxCount">—</b><span>MX</span></div>
+            <div class="stat"><b id="nsCount">—</b><span>NS</span></div>
+            <div class="stat"><b id="txtCount">—</b><span>TXT</span></div>
+            <div class="stat"><b id="spfState">—</b><span>SPF</span></div>
+          </div>
+          <div class="records">
+            <h3 class="section-title">DNS Records</h3>
+            <div class="record-grid">
+              <div class="record"><h4>A / IPv4</h4><code id="aRecords">Loading…</code></div>
+              <div class="record"><h4>MX</h4><code id="mxRecords">Loading…</code></div>
+              <div class="record"><h4>NS</h4><code id="nsRecords">Loading…</code></div>
+              <div class="record"><h4>TXT / SPF</h4><code id="txtRecords">Loading…</code></div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <aside class="card fade">
+      <div class="card-body">
+        <h3 class="section-title">Reputation & Lookup</h3>
+        <div class="links">
+          <a class="link" id="talos" target="_blank" rel="noopener">Cisco Talos <span>↗</span></a>
+          <a class="link" id="whois" target="_blank" rel="noopener">WHOIS Lookup <span>↗</span></a>
+          <a class="link" id="spamhaus" target="_blank" rel="noopener">Spamhaus Domain Check <span>↗</span></a>
+          <a class="link" id="spamhausIp" target="_blank" rel="noopener">Spamhaus IP Check <span>↗</span></a>
+        </div>
+        <div class="notice">
+          Reputation links open the relevant official checker. Live DNS data is retrieved through Google's public DNS-over-HTTPS endpoint. Registration dates depend on RDAP availability.
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<footer>DomainScope • Front-end demo for domain research and diagnostics</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function setDomain(v){
+  $('domainInput').value=v;
+  lookup();
+}
+
+function cleanDomain(v){
+  return v.trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').split('/')[0];
+}
+
+async function dns(domain,type){
+  const url='https://dns.google/resolve?name='+encodeURIComponent(domain)+'&type='+type;
+  const r=await fetch(url,{headers:{accept:'application/dns-json'}});
+  if(!r.ok) throw new Error('DNS request failed');
+  const data=await r.json();
+  return (data.Answer||[]).map(x=>x.data);
+}
+
+async function rdap(domain){
+  const r=await fetch('https://rdap.org/domain/'+encodeURIComponent(domain),{
+    headers:{accept:'application/rdap+json,application/json'}
+  });
+  if(!r.ok) throw new Error('RDAP unavailable');
+  return await r.json();
+}
+
+function fmtDate(v){
+  if(!v) return 'Not available';
+  const d=new Date(v);
+  return isNaN(d) ? v : d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+}
+
+function findEvent(events,names){
+  const e=(events||[]).find(x=>names.includes((x.eventAction||'').toLowerCase()));
+  return e?.eventDate || '';
+}
+
+function registrarName(data){
+  const ent=(data.entities||[]).find(e=>(e.roles||[]).includes('registrar'));
+  if(!ent) return 'Not available';
+  const v=ent.vcardArray?.[1]||[];
+  const fn=v.find(x=>x[0]==='fn');
+  return fn?.[3] || ent.handle || 'Not available';
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function lookup(){
+  const domain=cleanDomain($('domainInput').value);
+  if(!domain || !domain.includes('.')){
+    $('status').textContent='Please enter a valid domain, such as example.com.';
+    return;
+  }
+
+  $('results').style.display='block';
+  $('domainName').textContent=domain;
+  $('resultTitle').textContent=domain;
+  $('resultSubtitle').textContent='Live DNS + registration lookup';
+  $('lookupTime').textContent=new Date().toLocaleTimeString();
+  $('status').innerHTML='<span class="loader"></span> Checking DNS and registration data…';
+
+  const talos='https://talosintelligence.com/reputation_center/lookup?search='+encodeURIComponent(domain);
+  const whois='https://www.whois.com/whois/'+encodeURIComponent(domain);
+  const spamhaus='https://check.spamhaus.org/results/?query='+encodeURIComponent(domain);
+  $('talos').href=talos; $('whois').href=whois; $('spamhaus').href=spamhaus;
+  $('spamhausIp').href='https://check.spamhaus.org/results?query='+encodeURIComponent(domain);
+
+  $('created').textContent='Checking…';
+  $('expires').textContent='Checking…';
+  $('registrar').textContent='Checking…';
+
+  const types=['A','MX','NS','TXT'];
+  const out={};
+  await Promise.all(types.map(async t=>{
+    try{out[t]=await dns(domain,t)}catch{out[t]=[]}
+  }));
+
+  $('aCount').textContent=out.A.length;
+  $('mxCount').textContent=out.MX.length;
+  $('nsCount').textContent=out.NS.length;
+  $('txtCount').textContent=out.TXT.length;
+  $('spfState').textContent=out.TXT.some(x=>/^v=spf1/i.test(x))?'Found':'Not found';
+
+  $('aRecords').innerHTML=out.A.length?out.A.map(esc).join('<br>'):'No A record found';
+  $('mxRecords').innerHTML=out.MX.length?out.MX.map(esc).join('<br>'):'No MX record found';
+  $('nsRecords').innerHTML=out.NS.length?out.NS.map(esc).join('<br>'):'No NS record found';
+  $('txtRecords').innerHTML=out.TXT.length?out.TXT.map(esc).join('<br>'):'No TXT record found';
+
+  try{
+    const data=await rdap(domain);
+    const created=findEvent(data.events,['registration','created']);
+    const expires=findEvent(data.events,['expiration','expiry']);
+    $('created').textContent=fmtDate(created);
+    $('expires').textContent=fmtDate(expires);
+    $('registrar').textContent=registrarName(data);
+  }catch{
+    $('created').textContent='Not available';
+    $('expires').textContent='Not available';
+    $('registrar').textContent='Not available';
+  }
+
+  // This score is intentionally a UI status, not a claim from a reputation provider.
+  const signals=[
+    out.A.length>0,
+    out.MX.length>0,
+    out.NS.length>0,
+    out.TXT.some(x=>/^v=spf1/i.test(x)),
+    out.TXT.some(x=>/v=dmarc1/i.test(x))
+  ].filter(Boolean).length;
+  const pct=Math.round(signals/5*100);
+  $('score').textContent=pct+'/100';
+  $('score').className='score '+(pct>=80?'good':pct>=50?'neutral':'bad');
+  $('scoreBar').style.width=pct+'%';
+
+  $('status').textContent='Lookup complete. Review the live DNS data and official reputation links.';
+  $('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+$('domainInput').addEventListener('keydown',e=>{if(e.key==='Enter')lookup()});
+lookup();
+</script>
+</body>
+</html>
